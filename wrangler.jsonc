@@ -1,0 +1,7 @@
+{
+  // Cloudflare hosting: `npm run deploy` publishes public/ to this project.
+  "name": "calm-breathing",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "assets": { "directory": "./public" }
+}

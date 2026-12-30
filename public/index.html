@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calm breathing</title>
+<meta name="claude:search" content="A minimalist app for guided breathing and gratitude. One pale circle on a plain deep teal screen grows as you breathe in and shrinks as you breathe out. Tap the circle, choose a breathing style and a duration on the next screen, then start. Tap the circle to pause. Small dots show today's sessions. A second screen is a gratitude journal with one short prompt a day and a list of past entries. Also called a breathing exercise, breath pacer or box breathing timer.">
+<meta name="theme-color" content="#12333d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+@font-face{font-family:Figtree;src:url(figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
+/* One look in both themes: a pale circle on deep teal */
+:root{color-scheme:dark;--bg:#12333d;--sun:#fff0cc;--ink:#e9f2f1;--soft:#a9c4c5}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+main{height:100%;min-height:460px;padding:20px 16px;display:grid;grid-template-rows:1fr auto 1fr;justify-items:center;text-align:center}
+h1,p{margin:0}
+h1{font-size:16px;font-weight:400;color:var(--soft)}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:44px;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+#orb{position:relative;width:min(76vw,46vh,340px);aspect-ratio:1;border-radius:50%;padding:0;color:#12333d;font-size:24px;font-weight:500}
+#disc{position:absolute;inset:0;border-radius:50%;background:var(--sun);will-change:transform}
+#cue{position:relative}
+#foot{align-self:end;width:100%}
+#dots{display:flex;gap:8px;justify-content:center;height:8px;margin-bottom:16px}
+#dots i{width:8px;height:8px;border-radius:50%;background:#2f5963}
+#dots .on{background:var(--sun)}
+#stop,#thank{padding:0 20px;color:var(--soft)}
+#choose{max-width:440px;min-height:100%;margin:auto;padding:16px 16px 20px;display:flex;flex-direction:column;justify-content:center}
+#choose h2{margin:0 0 10px;font-size:18px;font-weight:500}
+#choose h2:focus{outline:0}
+fieldset{border:0;margin:0 0 20px;padding:0}
+#styles,#times{display:grid;gap:8px}
+#times{grid-template-columns:repeat(5,1fr)}
+label{position:relative;display:block;border-radius:16px;background:#1c4450;cursor:pointer;-webkit-tap-highlight-color:transparent}
+label input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+#styles label{padding:9px 16px;line-height:1.35}
+#styles b{font-weight:500}
+#styles small{display:block;font-size:14px;color:var(--soft)}
+#times label{padding:12px 0;text-align:center}
+label:has(:checked){background:var(--sun);color:#12333d}
+#styles label:has(:checked) small{color:#4a5d58}
+label:has(:focus-visible){outline:2px solid var(--ink);outline-offset:3px}
+#sound{align-self:center;padding:0 16px;margin-bottom:8px;color:var(--soft)}
+#start{min-height:56px;border-radius:28px;background:var(--ink);color:#12333d;font-size:18px;font-weight:500}
+#back{align-self:center;padding:0 20px;margin-top:4px;color:var(--soft)}
+#thanks{max-width:440px;margin:auto;padding:max(6vh,24px) 16px 32px;display:flex;flex-direction:column}
+#thanks h2{margin:0 0 16px;font-size:24px;font-weight:500;line-height:1.25;text-wrap:balance}
+#thanks h2:focus{outline:0}
+textarea{width:100%;min-height:132px;padding:14px 16px;border:0;border-radius:16px;background:#1c4450;color:var(--ink);font:inherit;font-size:17px;resize:vertical}
+textarea::placeholder{color:var(--soft)}
+#said{min-height:24px;margin:10px 0;text-align:center;color:var(--sun)}
+#keep{min-height:56px;border-radius:28px;background:var(--sun);color:#12333d;font-size:18px;font-weight:500}
+.quiet{display:flex;justify-content:center;gap:4px;margin-top:4px}
+.quiet button,#more{padding:0 14px;color:var(--soft)}
+#past{margin-top:36px}
+#past header{display:flex;align-items:center;justify-content:space-between}
+#past h3{margin:0;font-size:16px;font-weight:500}
+#past header button{color:var(--soft)}
+#list{list-style:none;margin:0;padding:0}
+#list button{display:block;width:100%;padding:14px 0;border-top:1px solid #2a525d;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
+#list small{display:block;font-size:14px;color:var(--soft)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="main">
+  <h1 id="note" aria-live="polite">Time to breathe</h1>
+  <button id="orb"><span id="disc"></span><span id="cue" aria-live="polite">Begin</span></button>
+  <div id="foot">
+    <div id="dots" role="img"></div>
+    <button id="thank">Gratitude</button>
+    <button id="stop" hidden>End</button>
+  </div>
+</main>
+<section id="choose" hidden>
+  <fieldset><h2 id="pick" tabindex="-1">Choose your breathing</h2><div id="styles" role="radiogroup" aria-labelledby="pick"></div></fieldset>
+  <fieldset><h2 id="long">For how many minutes?</h2><div id="times" role="radiogroup" aria-labelledby="long"></div></fieldset>
+  <button id="sound">Sound off</button>
+  <button id="start">Start</button>
+  <button id="back">Back</button>
+</section>
+<section id="thanks" hidden>
+  <h2 id="ask" tabindex="-1"></h2>
+  <textarea id="words" maxlength="2000" aria-labelledby="ask" placeholder="A few words are enough"></textarea>
+  <p id="said" role="status"></p>
+  <button id="keep">Keep this</button>
+  <div class="quiet"><button id="other">Another prompt</button><button id="drop" hidden>Delete</button><button id="undo" hidden>Undo</button><button id="shut">Back</button></div>
+  <section id="past" hidden>
+    <header><h3>Looking back</h3><button id="copy">Copy all</button></header>
+    <ul id="list"></ul>
+    <button id="more" hidden>Show earlier</button>
+  </section>
+</section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+
+/* Settings: edit these to change the app. Steps are seconds: in, hold, out, hold */
+const RHYTHMS = [
+  {id:'long', name:'Long exhale', note:'In 4, out 6. To settle down', steps:[4,0,6,0]},
+  {id:'even', name:'Even', note:'In 5, out 5. A steady pace', steps:[5,0,5,0]},
+  {id:'box',  name:'Box', note:'In 4, hold 4, out 4, hold 4. To focus', steps:[4,4,4,4]},
+  {id:'478',  name:'Deep rest', note:'In 4, hold 7, out 8. To wind down at night', steps:[4,7,8,0]}
+];
+const LENGTHS = [1,2,3,5,10];   // minutes
+const GOAL = 3;                 // dots shown for today
+const SETTLE = 4;               // seconds before the first breath
+const PROMPTS = [                // one a day, in this order
+  'What are you grateful for today?',
+  'Who made your day a little easier?',
+  'What small thing went right?',
+  'What did you enjoy tasting, seeing or hearing?',
+  'What is something you have now that you once hoped for?',
+  'Who are you glad to have in your life, and why?',
+  'What did your body let you do today?',
+  'What made you smile recently?',
+  'What is a comfort you often overlook?',
+  'What did someone teach you that still helps?',
+  'What hard moment turned out to have some good in it?',
+  'What place makes you feel at ease?',
+  'What did you do today that you can thank yourself for?',
+  'What are you looking forward to?'
+];
+const CUES = ['Breathe in','Hold','Breathe out','Hold'];
+
+/* Storage: this browser first, then the page's private database when published */
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true } catch { return false } };
+const prefs = Object.assign({rhythm:'long', mins:2, sound:false}, load('calm.prefs', {}));
+const log = new Map(load('calm.log', []).map(s => [s.t, s]));   // {t, secs, rhythm, synced}
+let db = null, base = '';
+const keep = () => save('calm.log', [...log.values()].sort((a,b) => a.t - b.t).slice(-400));
+
+const push = async s => {
+  if (!db || s.synced) return;
+  try {
+    await db.doc(base + '/' + s.t).set({t:s.t, secs:s.secs, rhythm:s.rhythm});
+    s.synced = true; keep();
+  } catch {}
+};
+
+/* Gratitude entries: {t, u, text, ask, gone, synced}. t is when it was written, u when it last changed; the newer u wins */
+const notes = new Map();
+const merge = n => { if (Number.isFinite(n?.t) && !(notes.get(n.t)?.u >= n.u)) notes.set(n.t, n) };
+const keepNotes = () => { load('calm.thanks', []).forEach(merge); return save('calm.thanks', [...notes.values()]) };
+load('calm.thanks', []).forEach(merge);
+const pushNote = async n => {
+  if (!db || n.synced) return;
+  try {
+    await db.doc(base + '/lists/thanks/' + n.t).set({t:n.t, u:n.u, text:n.text, ask:n.ask, gone:!!n.gone});
+    n.synced = true; keepNotes();
+  } catch {}
+};
+const connect = async () => {
+  try {
+    const [d, user] = await Promise.all([window.claude?.use('db'), window.claude?.use('user')]);
+    const id = user && await user.id();
+    if (!d || !id) return;
+    db = d; base = 'data/users/' + id;
+    db.collection(base).orderBy('t','desc').limit(200).onSnapshot(q => {
+      for (const x of q.docs) { const v = x.data(); if (Number.isFinite(v?.t)) log.set(v.t, {...v, synced:true}) }
+      keep(); drawLog();
+    }, () => {});
+    db.collection(base + '/lists/thanks').onSnapshot(q => {
+      for (const x of q.docs) merge({...x.data(), synced:true});
+      keepNotes(); drawNotes();
+    }, () => {});
+    for (const s of [...log.values()]) await push(s);
+    for (const n of [...notes.values()]) await pushNote(n);
+  } catch {}
+};
+
+/* Home */
+const today = () => { const k = new Date().toDateString(); return [...log.values()].filter(s => new Date(s.t).toDateString() === k).length };
+const drawLog = () => {
+  const n = today();
+  $('dots').innerHTML = Array.from({length: Math.max(GOAL, Math.min(n, 12))}, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
+  $('dots').setAttribute('aria-label', n + (n === 1 ? ' session today' : ' sessions today'));
+};
+const drawSound = () => { $('sound').textContent = prefs.sound ? 'Sound on' : 'Sound off' };
+$('styles').innerHTML = RHYTHMS.map(r => `<label><input type="radio" name="rhythm" id="r-${r.id}" value="${r.id}"><b>${r.name}</b><small>${r.note}</small></label>`).join('');
+$('times').innerHTML = LENGTHS.map(m => `<label><input type="radio" name="mins" id="m-${m}" value="${m}" aria-label="${m} minutes">${m}</label>`).join('');
+($('r-' + prefs.rhythm) || $('r-long')).checked = true; ($('m-' + prefs.mins) || $('m-2')).checked = true;
+$('styles').onchange = e => { prefs.rhythm = e.target.value; save('calm.prefs', prefs) };
+$('times').onchange = e => { prefs.mins = +e.target.value; save('calm.prefs', prefs) };
+$('sound').onclick = () => { prefs.sound = !prefs.sound; save('calm.prefs', prefs); drawSound() };
+const view = id => { $('main').hidden = id !== 'main'; $('choose').hidden = id !== 'choose'; $('thanks').hidden = id !== 'thanks'; scrollTo(0, 0) };
+const home = (note, cue) => { view('main'); $('note').textContent = note; $('cue').textContent = cue; $('stop').hidden = true; $('thank').hidden = false; $('thank').textContent = cue === 'Again' ? 'Add something you are grateful for' : 'Gratitude'; paint(.6); drawLog() };
+
+/* The address's # follows the screen, so the phone's Back button returns to the circle */
+const leave = () => { if (location.hash) history.back() };
+const route = () => {
+  if (location.hash === '#choose' && !run) { view('choose'); $('pick').focus({preventScroll:true}) }
+  else if (location.hash === '#gratitude' && !run) { view('thanks'); openNote(null); drawNotes(); $('ask').focus({preventScroll:true}) }
+  else if (location.hash !== '#breathe') { if (run) finish(false); else if ($('main').hidden) home('Time to breathe', 'Begin') }
+};
+addEventListener('hashchange', route);
+
+/* Gratitude */
+let editing = null, removed = null, shown = 30;
+const now = new Date();
+let ask = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5) % PROMPTS.length;
+const openNote = n => {
+  editing = n; removed = null;
+  $('ask').textContent = n ? n.ask : PROMPTS[ask];
+  $('words').value = n ? n.text : load('calm.draft', '');
+  $('keep').textContent = n ? 'Save changes' : 'Keep this';
+  $('other').hidden = !!n; $('drop').hidden = !n; $('undo').hidden = true;
+  $('shut').textContent = n ? 'Cancel' : 'Back'; $('said').textContent = '';
+};
+const day = t => {
+  const d = new Date(t), today = new Date(), y = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return 'Today';
+  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short', ...(d.getFullYear() !== today.getFullYear() && {year:'numeric'})});
+};
+const live = () => [...notes.values()].filter(n => !n.gone).sort((a, b) => b.t - a.t);
+const drawNotes = () => {
+  const all = live();
+  $('past').hidden = !all.length; $('more').hidden = all.length <= shown;
+  $('list').replaceChildren(...all.slice(0, shown).map(n => {
+    const li = document.createElement('li'), b = document.createElement('button'), when = document.createElement('small');
+    when.textContent = day(n.t); b.append(when, n.text); b.title = 'Edit';
+    b.onclick = () => { openNote(notes.get(n.t)); scrollTo(0, 0); $('ask').focus({preventScroll:true}) };
+    li.append(b); return li;
+  }));
+};
+/* Puts an entry in place; false means it could not be stored */
+const put = n => { notes.set(n.t, n); const ok = keepNotes() || !!db; pushNote(n); drawNotes(); return ok };
+$('words').oninput = () => { $('said').textContent = ''; if (!editing) save('calm.draft', $('words').value) };
+$('keep').onclick = () => {
+  const text = $('words').value.trim(), t = Date.now();
+  if (!text) { $('said').textContent = 'Write a few words first.'; $('words').focus(); return }
+  const was = editing, n = was ? {...was, text, u:t, synced:false} : {t, u:t, text, ask:$('ask').textContent, synced:false};
+  if (!put(n)) {
+    if (was) notes.set(was.t, was); else notes.delete(n.t);
+    drawNotes(); $('said').textContent = 'This could not be saved here. Copy your words before you leave.'; return;
+  }
+  if (!was) { save('calm.draft', ''); navigator.storage?.persist?.().catch(() => {}) }
+  openNote(null); $('words').blur();
+  $('said').textContent = was ? 'Changes saved.' : 'Kept. Take one slow breath with it.';
+};
+$('other').onclick = () => { ask = (ask + 1) % PROMPTS.length; $('ask').textContent = PROMPTS[ask] };
+$('drop').onclick = () => {
+  const n = editing; put({...n, text:'', gone:true, u:Date.now(), synced:false});
+  openNote(null); removed = n; $('undo').hidden = false; $('said').textContent = 'Deleted.'; $('undo').focus();
+};
+$('undo').onclick = () => { put({...removed, u:Date.now(), synced:false}); openNote(null); $('said').textContent = 'Restored.' };
+$('shut').onclick = () => editing ? openNote(null) : leave();
+$('more').onclick = () => { shown += 30; drawNotes() };
+$('copy').onclick = async () => {
+  const text = live().map(n => new Date(n.t).toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'}) + '\n' + n.ask + '\n' + n.text).join('\n\n');
+  try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied' } catch { $('copy').textContent = 'Could not copy' }
+  setTimeout(() => { $('copy').textContent = 'Copy all' }, 2000);
+};
+$('thank').onclick = () => { location.hash = 'gratitude' };
+
+/* Circle: level 0 is empty lungs, 1 is full */
+const still = matchMedia('(prefers-reduced-motion:reduce)');
+const paint = p => {
+  $('disc').style.transform = `scale(${still.matches ? .85 : .55 + p * .45})`;
+  $('disc').style.opacity = still.matches ? .6 + p * .4 : 1;
+};
+const ease = x => (1 - Math.cos(Math.PI * x)) / 2;
+
+/* Sound: a soft tone that rises on the in-breath and falls on the out-breath */
+let ac = null, osc = null;
+const hush = () => { try { osc?.stop() } catch {} osc = null };
+const tone = (step, secs) => {
+  hush();
+  if (!prefs.sound || !ac || step % 2) return;
+  const t = ac.currentTime, g = ac.createGain(), up = step === 0;
+  osc = ac.createOscillator();
+  osc.frequency.setValueAtTime(up ? 174 : 261, t);
+  osc.frequency.linearRampToValueAtTime(up ? 261 : 174, t + secs);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(.12, t + secs * .4);
+  g.gain.linearRampToValueAtTime(0, t + secs);
+  osc.connect(g).connect(ac.destination); osc.start(t); osc.stop(t + secs);
+};
+
+/* Keep the screen awake where the browser allows it */
+let lock = null;
+const awake = async on => { try { if (on) lock = await navigator.wakeLock.request('screen'); else { await lock?.release(); lock = null } } catch {} };
+
+/* Session */
+let run = null;
+const begin = () => {
+  const r = RHYTHMS.find(x => x.id === prefs.rhythm) || RHYTHMS[0];
+  const cycle = r.steps.reduce((a, b) => a + b, 0);
+  run = {r, cycle, total: cycle * Math.max(1, Math.round(prefs.mins * 60 / cycle)), at: -SETTLE, last: performance.now(), paused: false, step: -1};
+  if (prefs.sound) { try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); ac.resume() } catch {} }
+  $('note').textContent = 'Stop if you feel light-headed'; $('cue').textContent = 'Settle in';
+  view('main'); $('stop').hidden = false; $('thank').hidden = true; $('orb').focus({preventScroll:true}); awake(true);
+  location.replace('#breathe');
+  requestAnimationFrame(tick);
+};
+const tick = now => {
+  if (!run || run.paused) return;
+  run.at += (now - run.last) / 1000; run.last = now;
+  if (run.at >= run.total) return finish(true);
+  if (run.at < 0) paint(.6 * ease(-run.at / SETTLE));
+  else {
+    let x = run.at % run.cycle, i = 0;
+    while (x >= run.r.steps[i]) x -= run.r.steps[i++];
+    const secs = run.r.steps[i];
+    if (i !== run.step) {
+      run.step = i; $('note').textContent = ''; $('cue').textContent = CUES[i]; tone(i, secs - x);
+      try { navigator.vibrate?.(i % 2 ? 20 : 45) } catch {}
+    }
+    paint([ease(x / secs), 1, 1 - ease(x / secs), 0][i]);
+  }
+  requestAnimationFrame(tick);
+};
+const pause = on => {
+  if (!run || run.paused === on) return;
+  run.paused = on;
+  $('cue').textContent = on ? 'Resume' : run.step < 0 ? 'Settle in' : CUES[run.step];
+  $('note').textContent = on ? 'Paused' : '';
+  if (on) { ac?.suspend(); awake(false) }
+  else { ac?.resume(); awake(true); run.last = performance.now(); requestAnimationFrame(tick) }
+};
+const finish = whole => {
+  const secs = Math.round(Math.min(run.at, run.total)), rhythm = run.r.id;
+  run = null; hush(); awake(false); leave();
+  if (!whole && secs < 60) return home('Time to breathe', 'Begin');   // short stops are not counted
+  const s = {t: Date.now(), secs, rhythm};
+  log.set(s.t, s); keep(); push(s);
+  home('Well done', 'Again');
+};
+$('orb').onclick = () => { if (run) pause(!run.paused); else location.hash = 'choose' };
+$('start').onclick = begin;
+$('back').onclick = leave;
+$('stop').onclick = () => { if (run) { finish(false); $('orb').focus({preventScroll:true}) } };
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); else drawLog() });
+
+if (location.hash) location.replace('#');
+paint(.6); drawSound(); drawLog(); connect();
+navigator.serviceWorker?.register('sw.js').catch(() => {});   // offline use and install
+}
+</script>
+</body>
+</html>
